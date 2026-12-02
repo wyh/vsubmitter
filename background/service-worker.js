@@ -38,6 +38,13 @@ const PLATFORMS = {
     domainKeyword: 'mp.weixin.qq.com',
     publishKeywords: ['createType=8'],
     defaultUrl: 'https://mp.weixin.qq.com/'
+  },
+  zhihu: {
+    id: 'zhihu',
+    name: '知乎（想法贴图）',
+    domainKeyword: 'zhihu.com',
+    publishKeywords: ['/organization', '/creator', '/pin'],
+    defaultUrl: 'https://www.zhihu.com/organization/question/hot'
   }
 };
 

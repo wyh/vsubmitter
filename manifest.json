@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
   "name": "vsubmitter - 多平台内容一键提交工作台",
-  "version": "1.2.0",
-  "description": "打开独立大屏工作台，一键将标题、描述、话题标签、封面、视频与多图同步填入小红书、抖音、视频号、B站及微信公众号（贴图）后台。",
+  "version": "1.3.0",
+  "description": "打开独立大屏工作台，一键将标题、描述、话题标签、封面、视频与多图同步填入小红书、抖音、视频号、B站、微信公众号（贴图）与知乎（想法）后台。",
   "icons": {
     "16": "icons/icon-16.png",
     "32": "icons/icon-32.png",
@@ -28,7 +28,8 @@
     "*://*.douyin.com/*",
     "*://*.weixin.qq.com/*",
     "*://*.qq.com/*",
-    "*://*.bilibili.com/*"
+    "*://*.bilibili.com/*",
+    "*://*.zhihu.com/*"
   ],
   "background": {
     "service_worker": "background/service-worker.js"

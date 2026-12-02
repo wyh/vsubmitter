@@ -76,6 +76,7 @@ const mpImagesLoaded = document.getElementById('mpImagesLoaded');
 const mpImagesGrid = document.getElementById('mpImagesGrid');
 const mpImagesCountBadge = document.getElementById('mpImagesCountBadge');
 const btnAddMoreMpImages = document.getElementById('btnAddMoreMpImages');
+const btnSortMpImages = document.getElementById('btnSortMpImages');
 const btnClearMpImages = document.getElementById('btnClearMpImages');
 const btnCopyCoversToMp = document.getElementById('btnCopyCoversToMp');
 
@@ -453,6 +454,12 @@ btnRemoveCoverHorizontal.addEventListener('click', (e) => {
 });
 
 // ── WeChat MP Multi-Image Handlers ────────────────────────────────────────────
+function compareByFilename(a, b) {
+  const nameA = (a?.name || '').trim();
+  const nameB = (b?.name || '').trim();
+  return nameA.localeCompare(nameB, 'zh-CN', { numeric: true, sensitivity: 'base' });
+}
+
 function renderMpImagesGallery() {
   if (!mpImagesGrid || !mpImagesCountBadge) return;
   mpImagesCountBadge.textContent = `${currentMpImages.length} / 20 张`;
@@ -488,10 +495,12 @@ function renderMpImagesGallery() {
 }
 
 async function addMpImageFiles(files) {
-  const imageFiles = Array.from(files).filter(f => {
-    const name = (f.name || '').toLowerCase();
-    return (f.type && f.type.startsWith('image/')) || /\.(png|jpe?g|webp|gif|bmp)$/i.test(name);
-  });
+  const imageFiles = Array.from(files)
+    .filter(f => {
+      const name = (f.name || '').toLowerCase();
+      return (f.type && f.type.startsWith('image/')) || /\.(png|jpe?g|webp|gif|bmp)$/i.test(name);
+    })
+    .sort(compareByFilename);
   if (imageFiles.length === 0) return;
 
   let added = 0;
@@ -510,8 +519,11 @@ async function addMpImageFiles(files) {
     added++;
   }
   if (added > 0) {
+    currentMpImages.sort(compareByFilename);
     renderMpImagesGallery();
-    addConsoleLog('info', `💚 已添加 ${added} 张微信公众号贴图图片（当前共 ${currentMpImages.length} 张）`);
+    const orderPreview = currentMpImages.map(x => x.name).slice(0, 6).join(' → ');
+    const more = currentMpImages.length > 6 ? ` 等 ${currentMpImages.length} 张` : '';
+    addConsoleLog('info', `💚 已添加 ${added} 张公众号贴图并按文件名自动排序: ${orderPreview}${more}`);
   }
 }
 
@@ -553,6 +565,14 @@ if (mpImagesDropzone && mpImagesFileInput) {
   btnAddMoreMpImages?.addEventListener('click', (e) => {
     e.stopPropagation();
     mpImagesFileInput.click();
+  });
+
+  btnSortMpImages?.addEventListener('click', (e) => {
+    e.stopPropagation();
+    if (currentMpImages.length <= 1) return;
+    currentMpImages.sort(compareByFilename);
+    renderMpImagesGallery();
+    addConsoleLog('info', `🔤 已按文件名重新排序: ${currentMpImages.map(x => x.name).join(' → ')}`);
   });
 
   btnClearMpImages?.addEventListener('click', (e) => {
@@ -808,7 +828,7 @@ async function runSubmit(targetPlatforms = null, options = {}) {
   logSummaryBadge.textContent = '执行中';
   logSummaryBadge.className = 'badge badge-running';
 
-  const platforms = targetPlatforms || ['xiaohongshu', 'douyin', 'wechat_channels', 'bilibili', 'wechat_mp'].filter(key => {
+  const platforms = targetPlatforms || ['xiaohongshu', 'douyin', 'wechat_channels', 'bilibili', 'wechat_mp', 'zhihu'].filter(key => {
     const chk = document.getElementById(`chk_${key}`);
     return chk && chk.checked;
   });
@@ -902,7 +922,7 @@ async function runSubmit(targetPlatforms = null, options = {}) {
         type: currentCoverHorizontal.type,
         dataUrl: currentCoverHorizontal.dataUrl
       } : null,
-      mpImages: platId === 'wechat_mp' ? currentMpImages.map(img => ({
+      mpImages: (platId === 'wechat_mp' || platId === 'zhihu') ? currentMpImages.map(img => ({
         name: img.name,
         type: img.type,
         dataUrl: img.dataUrl

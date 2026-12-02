@@ -7,6 +7,7 @@
 - 📺 **微信视频号** (`channels.weixin.qq.com`)
 - ⚡ **哔哩哔哩 (B站)** (`member.bilibili.com`)
 - 💚 **微信公众号（贴图）** (`mp.weixin.qq.com`)
+- 🔵 **知乎（想法贴图）** (`www.zhihu.com`)
 
 ---
 
@@ -61,7 +62,8 @@ vsubmitter/
 │   │   ├── douyin.js         # 抖音平台适配器（支持横竖封面）
 │   │   ├── bilibili.js       # B站平台适配器（横版封面、标签回车）
 │   │   ├── wechat_channels.js# 微信视频号适配器（短标题过滤、横竖封面）
-│   │   ├── wechat_mp.js      # 微信公众号贴图适配器（20字标题、多图上传、#话题自动高亮）
+│   │   ├── wechat_mp.js      # 微信公众号贴图适配器（20字标题、多图按序上传、#话题自动高亮）
+│   │   ├── zhihu.js          # 知乎想法贴图适配器（自动开写想法、18图按序上传、#话题自动激活）
 │   │   └── xiaohongshu.js    # 小红书平台适配器（严格20字截断、竖版封面）
 ├── icons/                    # 扩展图标 (16/32/48/128px)
 └── README.md
