@@ -1,16 +1,31 @@
 /**
- * vsubmitter Dashboard Workbench Controller (v1.2.0)
- * Full-page interactive management for video multi-platform distribution.
+ * vsubmitter Dashboard Workbench Controller (v1.4.0)
+ * Two-Tab Workbench:
+ * - Tab 1 (video): 小红书 / 抖音 / 微信视频号 / B站 (视频 + 横竖封面 + 文案)
+ * - Tab 2 (image): 微信公众号贴图 / 知乎想法 (多图自然排序 + 标题 + 正文内容 + 话题)
  */
 
+const VIDEO_PLATFORMS = ['xiaohongshu', 'douyin', 'wechat_channels', 'bilibili'];
+const IMAGE_PLATFORMS = ['wechat_mp', 'zhihu'];
+
 // Global State
+let activeMode = 'video'; // 'video' | 'image'
 let currentVideoFile = null;
 let currentCoverVertical = null;
 let currentCoverHorizontal = null;
 let currentMpImages = [];
 let platformTabsStatus = {};
 
-// Elements: Form Inputs
+// Mode Tab Elements
+const tabBtnVideo = document.getElementById('tabBtnVideo');
+const tabBtnImage = document.getElementById('tabBtnImage');
+const platformsCardTitle = document.getElementById('platformsCardTitle');
+const actionCard = document.getElementById('actionCard');
+const heroBtnIcon = document.getElementById('heroBtnIcon');
+const heroBtnTitle = document.getElementById('heroBtnTitle');
+const heroBtnSubtitle = document.getElementById('heroBtnSubtitle');
+
+// ── Video Tab Elements ────────────────────────────────────────────────────────
 const rawMarkdownEl = document.getElementById('rawMarkdown');
 const mdFileInput = document.getElementById('mdFileInput');
 const mdDropzone = document.getElementById('mdDropzone');
@@ -34,9 +49,8 @@ const badgeXhs = document.getElementById('badgeXhs');
 const badgeDy = document.getElementById('badgeDy');
 const badgeWx = document.getElementById('badgeWx');
 const badgeBili = document.getElementById('badgeBili');
-const badgeMp = document.getElementById('badgeMp');
 
-// Video Elements
+// Video File Elements
 const videoFileInput = document.getElementById('videoFileInput');
 const videoDropzone = document.getElementById('videoDropzone');
 const videoDropIdle = document.getElementById('videoDropIdle');
@@ -68,7 +82,7 @@ const coverHorizontalFileSize = document.getElementById('coverHorizontalFileSize
 const btnChangeCoverHorizontal = document.getElementById('btnChangeCoverHorizontal');
 const btnRemoveCoverHorizontal = document.getElementById('btnRemoveCoverHorizontal');
 
-// WeChat MP Multi-Image Elements
+// ── Image Post (贴图) Tab Elements ────────────────────────────────────────────
 const mpImagesFileInput = document.getElementById('mpImagesFileInput');
 const mpImagesDropzone = document.getElementById('mpImagesDropzone');
 const mpImagesDropIdle = document.getElementById('mpImagesDropIdle');
@@ -78,19 +92,82 @@ const mpImagesCountBadge = document.getElementById('mpImagesCountBadge');
 const btnAddMoreMpImages = document.getElementById('btnAddMoreMpImages');
 const btnSortMpImages = document.getElementById('btnSortMpImages');
 const btnClearMpImages = document.getElementById('btnClearMpImages');
-const btnCopyCoversToMp = document.getElementById('btnCopyCoversToMp');
 
-// Action Buttons
+const imgMdFileInput = document.getElementById('imgMdFileInput');
+const imgMdDropzone = document.getElementById('imgMdDropzone');
+const btnPickImgMd = document.getElementById('btnPickImgMd');
+const imgMdLoadedBadge = document.getElementById('imgMdLoadedBadge');
+const imgMdFileName = document.getElementById('imgMdFileName');
+const imgRawMarkdownEl = document.getElementById('imgRawMarkdown');
+
+const imgFieldTitleEl = document.getElementById('imgFieldTitle');
+const imgFieldDescEl = document.getElementById('imgFieldDescription');
+const imgFieldTagsEl = document.getElementById('imgFieldTags');
+const imgTagsPillsContainer = document.getElementById('imgTagsPillsContainer');
+
+const imgTitleCharCountEl = document.getElementById('imgTitleCharCount');
+const imgDescCharCountEl = document.getElementById('imgDescCharCount');
+const imgTagsCountEl = document.getElementById('imgTagsCount');
+const badgeMp = document.getElementById('badgeMp');
+const badgeMpDesc = document.getElementById('badgeMpDesc');
+
+// Shared Action Buttons & Console
 const btnLoadDemo = document.getElementById('btnLoadDemo');
 const btnClearAll = document.getElementById('btnClearAll');
 const btnRefreshStatus = document.getElementById('btnRefreshStatus');
 const btnSubmitAll = document.getElementById('btnSubmitAll');
 const btnClearLogs = document.getElementById('btnClearLogs');
 const chkAutoOpenTab = document.getElementById('chkAutoOpenTab');
-
-// Log & Console
 const logListEl = document.getElementById('logList');
 const logSummaryBadge = document.getElementById('logSummaryBadge');
+
+// ── Mode Switching (Video Tab vs Image Tab) ───────────────────────────────────
+function updateHeroButtonIdle() {
+  if (activeMode === 'image') {
+    heroBtnIcon.textContent = '🖼️';
+    heroBtnTitle.textContent = '一键同步贴图到所选平台';
+    heroBtnSubtitle.textContent = '自动按序上传图片并填入标题、正文与话题至公众号贴图 / 知乎想法';
+    btnSubmitAll.classList.add('is-image-mode');
+    actionCard?.classList.add('is-image-mode');
+  } else {
+    heroBtnIcon.textContent = '🚀';
+    heroBtnTitle.textContent = '一键同步视频到所选平台';
+    heroBtnSubtitle.textContent = '自动注入视频、标题、描述、话题与横竖封面至已勾选的视频平台';
+    btnSubmitAll.classList.remove('is-image-mode');
+    actionCard?.classList.remove('is-image-mode');
+  }
+}
+
+function setActiveMode(mode, { persist = true } = {}) {
+  activeMode = mode === 'image' ? 'image' : 'video';
+
+  tabBtnVideo.classList.toggle('active', activeMode === 'video');
+  tabBtnVideo.setAttribute('aria-selected', String(activeMode === 'video'));
+  tabBtnImage.classList.toggle('active', activeMode === 'image');
+  tabBtnImage.setAttribute('aria-selected', String(activeMode === 'image'));
+
+  document.querySelectorAll('[data-mode-panel]').forEach(el => {
+    const panelMode = el.getAttribute('data-mode-panel');
+    el.classList.toggle('hidden', panelMode !== activeMode);
+  });
+
+  if (platformsCardTitle) {
+    platformsCardTitle.textContent = activeMode === 'image'
+      ? '贴图目标平台与状态检测'
+      : '视频分发平台与状态检测';
+  }
+
+  if (!btnSubmitAll.disabled) {
+    updateHeroButtonIdle();
+  }
+
+  if (persist) {
+    chrome.storage.local.set({ activeMode });
+  }
+}
+
+tabBtnVideo.addEventListener('click', () => setActiveMode('video'));
+tabBtnImage.addEventListener('click', () => setActiveMode('image'));
 
 // ── Bulletproof Markdown & Tags Parser ────────────────────────────────────────
 function parseMarkdownContent(text) {
@@ -143,7 +220,6 @@ function parseMarkdownContent(text) {
   if (descMatch && descMatch[1].trim()) {
     description = descMatch[1].trim();
   } else {
-    // Fallback: exclude title lines and section headers
     const lines = textWithoutTags.split('\n');
     const result = [];
     for (const line of lines) {
@@ -170,8 +246,29 @@ function calcWechatTitleLength(str) {
   return Math.ceil(halfUnits / 2);
 }
 
-// ── UI Updates ───────────────────────────────────────────────────────────────
-function updateFieldCounters() {
+function parseTagsString(str) {
+  if (!str) return [];
+  const parts = str.split(/[\n,，、;；\s#]+/);
+  return Array.from(new Set(parts.map(p => p.replace(/^#/, '').trim()))).filter(Boolean);
+}
+
+function escapeHtml(str) {
+  return String(str || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+}
+
+function renderTagPillsTo(container, tags) {
+  if (!container) return;
+  container.innerHTML = '';
+  tags.forEach(tag => {
+    const item = document.createElement('span');
+    item.className = 'tag-item';
+    item.innerHTML = `#${escapeHtml(tag)} <span class="tag-close" data-tag="${escapeHtml(tag)}">×</span>`;
+    container.appendChild(item);
+  });
+}
+
+// ── Video Tab Form Counters ───────────────────────────────────────────────────
+function updateVideoFieldCounters() {
   const title = fieldTitleEl.value;
   const desc = fieldDescEl.value;
   const tagsStr = fieldTagsEl.value;
@@ -179,71 +276,80 @@ function updateFieldCounters() {
   titleCharCountEl.textContent = `${title.length} 字`;
   descCharCountEl.textContent = `${desc.length} 字`;
 
-  // Warning badges for length
   badgeXhs.className = `limit-badge ${title.length > 20 ? 'warn' : ''}`;
   badgeDy.className = `limit-badge ${title.length > 30 ? 'warn' : ''}`;
   badgeWx.className = `limit-badge ${(title.length < 6 || title.length > 16) ? 'warn' : ''}`;
   badgeBili.className = `limit-badge ${title.length > 80 ? 'warn' : ''}`;
-  if (badgeMp) {
-    const mpLen = calcWechatTitleLength(title);
-    badgeMp.className = `limit-badge ${mpLen > 20 ? 'warn' : ''}`;
-    badgeMp.textContent = `公众号贴图: ${mpLen}/20字`;
-  }
 
-  // Parse tags
   const tags = parseTagsString(tagsStr);
   tagsCountEl.textContent = `${tags.length} 个标签`;
   const badgeDyTags = document.getElementById('badgeDyTags');
   if (badgeDyTags) {
     badgeDyTags.className = `limit-badge ${tags.length > 5 ? 'warn' : ''}`;
   }
-  renderTagPills(tags);
-
-  saveDraft();
+  renderTagPillsTo(tagsPillsContainer, tags);
+  saveDraftVideo();
 }
 
-function parseTagsString(str) {
-  if (!str) return [];
-  const parts = str.split(/[\n,，、;；\s#]+/);
-  return Array.from(new Set(parts.map(p => p.replace(/^#/, '').trim()))).filter(Boolean);
-}
-
-function renderTagPills(tags) {
-  tagsPillsContainer.innerHTML = '';
-  tags.forEach(tag => {
-    const item = document.createElement('span');
-    item.className = 'tag-item';
-    item.innerHTML = `#${escapeHtml(tag)} <span class="tag-close" data-tag="${escapeHtml(tag)}">×</span>`;
-    tagsPillsContainer.appendChild(item);
-  });
-}
-
-function escapeHtml(str) {
-  return str.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-}
-
-function handleMarkdownInput() {
-  const md = rawMarkdownEl.value;
-  const parsed = parseMarkdownContent(md);
-
+function handleVideoMarkdownInput() {
+  const parsed = parseMarkdownContent(rawMarkdownEl.value);
   fieldTitleEl.value = parsed.title;
   fieldDescEl.value = parsed.description;
   fieldTagsEl.value = parsed.tags.map(t => `#${t}`).join(' ');
-
-  updateFieldCounters();
+  updateVideoFieldCounters();
 }
 
 tagsPillsContainer.addEventListener('click', (e) => {
   if (e.target.classList.contains('tag-close')) {
     const removeTag = e.target.getAttribute('data-tag');
-    let tags = parseTagsString(fieldTagsEl.value);
-    tags = tags.filter(t => t !== removeTag);
+    const tags = parseTagsString(fieldTagsEl.value).filter(t => t !== removeTag);
     fieldTagsEl.value = tags.map(t => `#${t}`).join(' ');
-    updateFieldCounters();
+    updateVideoFieldCounters();
   }
 });
 
-// ── Dropzone & File Handling Utilities ────────────────────────────────────────
+// ── Image Post (贴图) Tab Form Counters ───────────────────────────────────────
+function updateImageFieldCounters() {
+  const title = imgFieldTitleEl.value;
+  const desc = imgFieldDescEl.value;
+  const tagsStr = imgFieldTagsEl.value;
+
+  imgTitleCharCountEl.textContent = `${title.length} 字`;
+  imgDescCharCountEl.textContent = `${desc.length} 字`;
+
+  if (badgeMp) {
+    const mpLen = calcWechatTitleLength(title);
+    badgeMp.className = `limit-badge ${mpLen > 20 ? 'warn' : ''}`;
+    badgeMp.textContent = `公众号贴图: ${mpLen}/20字`;
+  }
+  if (badgeMpDesc) {
+    badgeMpDesc.className = `limit-badge ${desc.length > 1000 ? 'warn' : ''}`;
+  }
+
+  const tags = parseTagsString(tagsStr);
+  imgTagsCountEl.textContent = `${tags.length} 个标签`;
+  renderTagPillsTo(imgTagsPillsContainer, tags);
+  saveDraftImage();
+}
+
+function handleImageMarkdownInput() {
+  const parsed = parseMarkdownContent(imgRawMarkdownEl.value);
+  imgFieldTitleEl.value = parsed.title;
+  imgFieldDescEl.value = parsed.description;
+  imgFieldTagsEl.value = parsed.tags.map(t => `#${t}`).join(' ');
+  updateImageFieldCounters();
+}
+
+imgTagsPillsContainer.addEventListener('click', (e) => {
+  if (e.target.classList.contains('tag-close')) {
+    const removeTag = e.target.getAttribute('data-tag');
+    const tags = parseTagsString(imgFieldTagsEl.value).filter(t => t !== removeTag);
+    imgFieldTagsEl.value = tags.map(t => `#${t}`).join(' ');
+    updateImageFieldCounters();
+  }
+});
+
+// ── File Reading Helpers ──────────────────────────────────────────────────────
 function readFileAsText(file) {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
@@ -252,48 +358,6 @@ function readFileAsText(file) {
     reader.readAsText(file, 'UTF-8');
   });
 }
-
-async function setMarkdownFile(file) {
-  try {
-    const text = await readFileAsText(file);
-    rawMarkdownEl.value = text;
-    handleMarkdownInput();
-
-    mdDropIdle.classList.add('hidden');
-    mdLoaded.classList.remove('hidden');
-    mdFileName.textContent = file.name;
-    mdFileSize.textContent = formatBytes(file.size);
-    addConsoleLog('info', `📄 Markdown 文件已载入并智能解析: ${file.name} (${formatBytes(file.size)})`);
-  } catch (err) {
-    addConsoleLog('error', `❌ 读取 Markdown 文件失败: ${err.message}`);
-  }
-}
-
-// ── Markdown Dropzone Handlers ────────────────────────────────────────────────
-mdDropzone.addEventListener('click', () => mdFileInput.click());
-btnChangeMd.addEventListener('click', (e) => {
-  e.stopPropagation();
-  mdFileInput.click();
-});
-mdFileInput.addEventListener('change', async (e) => {
-  if (e.target.files.length > 0) {
-    await setMarkdownFile(e.target.files[0]);
-  }
-});
-setupDragDrop(mdDropzone, async (files) => {
-  if (files.length > 0) {
-    await setMarkdownFile(files[0]);
-  }
-});
-btnRemoveMd.addEventListener('click', (e) => {
-  e.stopPropagation();
-  mdFileInput.value = '';
-  rawMarkdownEl.value = '';
-  handleMarkdownInput();
-  mdLoaded.classList.add('hidden');
-  mdDropIdle.classList.remove('hidden');
-  addConsoleLog('info', '已移除 Markdown 文件');
-});
 
 function readFileAsDataURL(file) {
   return new Promise((resolve, reject) => {
@@ -321,6 +385,90 @@ function formatBytes(bytes) {
   return parseFloat((bytes / Math.pow(k, i)).toFixed(1)) + ' ' + sizes[i];
 }
 
+function setupDragDrop(el, onDropFiles) {
+  if (!el) return;
+  el.addEventListener('dragover', (e) => {
+    e.preventDefault();
+    el.classList.add('dragover');
+  });
+  el.addEventListener('dragleave', () => el.classList.remove('dragover'));
+  el.addEventListener('drop', async (e) => {
+    e.preventDefault();
+    el.classList.remove('dragover');
+    if (e.dataTransfer && e.dataTransfer.files.length > 0) {
+      await onDropFiles(e.dataTransfer.files);
+    }
+  });
+}
+
+// ── Video Tab Markdown Dropzone ───────────────────────────────────────────────
+async function setVideoMarkdownFile(file) {
+  try {
+    const text = await readFileAsText(file);
+    rawMarkdownEl.value = text;
+    handleVideoMarkdownInput();
+
+    mdDropIdle.classList.add('hidden');
+    mdLoaded.classList.remove('hidden');
+    mdFileName.textContent = file.name;
+    mdFileSize.textContent = formatBytes(file.size);
+    addConsoleLog('info', `📄 [视频] Markdown 文案已载入: ${file.name} (${formatBytes(file.size)})`);
+  } catch (err) {
+    addConsoleLog('error', `❌ 读取 Markdown 文件失败: ${err.message}`);
+  }
+}
+
+mdDropzone.addEventListener('click', () => mdFileInput.click());
+btnChangeMd.addEventListener('click', (e) => {
+  e.stopPropagation();
+  mdFileInput.click();
+});
+mdFileInput.addEventListener('change', async (e) => {
+  if (e.target.files.length > 0) await setVideoMarkdownFile(e.target.files[0]);
+});
+setupDragDrop(mdDropzone, async (files) => {
+  if (files.length > 0) await setVideoMarkdownFile(files[0]);
+});
+btnRemoveMd.addEventListener('click', (e) => {
+  e.stopPropagation();
+  mdFileInput.value = '';
+  rawMarkdownEl.value = '';
+  handleVideoMarkdownInput();
+  mdLoaded.classList.add('hidden');
+  mdDropIdle.classList.remove('hidden');
+  addConsoleLog('info', '已移除视频 Markdown 文件');
+});
+
+// ── Image Tab Markdown Import ─────────────────────────────────────────────────
+async function setImageMarkdownFile(file) {
+  try {
+    const text = await readFileAsText(file);
+    imgRawMarkdownEl.value = text;
+    handleImageMarkdownInput();
+
+    imgMdLoadedBadge?.classList.remove('hidden');
+    if (imgMdFileName) {
+      imgMdFileName.textContent = `已导入：${file.name}`;
+      imgMdFileName.classList.remove('hidden');
+    }
+    addConsoleLog('info', `📄 [贴图] Markdown 文案已载入: ${file.name} (${formatBytes(file.size)})`);
+  } catch (err) {
+    addConsoleLog('error', `❌ 读取 Markdown 文件失败: ${err.message}`);
+  }
+}
+
+btnPickImgMd?.addEventListener('click', () => imgMdFileInput.click());
+imgMdDropzone?.addEventListener('click', () => imgMdFileInput.click());
+imgMdFileInput?.addEventListener('change', async (e) => {
+  if (e.target.files.length > 0) {
+    await setImageMarkdownFile(e.target.files[0]);
+    imgMdFileInput.value = '';
+  }
+});
+setupDragDrop(imgMdDropzone, async (files) => {
+  if (files.length > 0) await setImageMarkdownFile(files[0]);
+});
+
 // ── Video File Handlers ───────────────────────────────────────────────────────
 videoDropzone.addEventListener('click', () => videoFileInput.click());
 btnChangeVideo.addEventListener('click', (e) => {
@@ -328,15 +476,10 @@ btnChangeVideo.addEventListener('click', (e) => {
   videoFileInput.click();
 });
 videoFileInput.addEventListener('change', async (e) => {
-  if (e.target.files.length > 0) {
-    await setVideoFile(e.target.files[0]);
-  }
+  if (e.target.files.length > 0) await setVideoFile(e.target.files[0]);
 });
-
 setupDragDrop(videoDropzone, async (files) => {
-  if (files.length > 0) {
-    await setVideoFile(files[0]);
-  }
+  if (files.length > 0) await setVideoFile(files[0]);
 });
 
 async function setVideoFile(file) {
@@ -374,14 +517,10 @@ btnChangeCoverVertical.addEventListener('click', (e) => {
   coverVerticalFileInput.click();
 });
 coverVerticalFileInput.addEventListener('change', async (e) => {
-  if (e.target.files.length > 0) {
-    await setVerticalCover(e.target.files[0]);
-  }
+  if (e.target.files.length > 0) await setVerticalCover(e.target.files[0]);
 });
 setupDragDrop(coverVerticalDropzone, async (files) => {
-  if (files.length > 0) {
-    await setVerticalCover(files[0]);
-  }
+  if (files.length > 0) await setVerticalCover(files[0]);
 });
 
 async function setVerticalCover(file) {
@@ -417,14 +556,10 @@ btnChangeCoverHorizontal.addEventListener('click', (e) => {
   coverHorizontalFileInput.click();
 });
 coverHorizontalFileInput.addEventListener('change', async (e) => {
-  if (e.target.files.length > 0) {
-    await setHorizontalCover(e.target.files[0]);
-  }
+  if (e.target.files.length > 0) await setHorizontalCover(e.target.files[0]);
 });
 setupDragDrop(coverHorizontalDropzone, async (files) => {
-  if (files.length > 0) {
-    await setHorizontalCover(files[0]);
-  }
+  if (files.length > 0) await setHorizontalCover(files[0]);
 });
 
 async function setHorizontalCover(file) {
@@ -453,7 +588,7 @@ btnRemoveCoverHorizontal.addEventListener('click', (e) => {
   coverHorizontalPreviewImg.src = '';
 });
 
-// ── WeChat MP Multi-Image Handlers ────────────────────────────────────────────
+// ── Image Post Multi-Image Handlers (Natural 1→2→3 Filename Sort) ─────────────
 function compareByFilename(a, b) {
   const nameA = (a?.name || '').trim();
   const nameB = (b?.name || '').trim();
@@ -494,24 +629,23 @@ function renderMpImagesGallery() {
   });
 }
 
-async function addMpImageFiles(files) {
-  const imageFiles = Array.from(files)
-    .filter(f => {
-      const name = (f.name || '').toLowerCase();
-      return (f.type && f.type.startsWith('image/')) || /\.(png|jpe?g|webp|gif|bmp)$/i.test(name);
-    })
-    .sort(compareByFilename);
+async function addMpImageFiles(files, { autoSort = true } = {}) {
+  const imageFiles = Array.from(files).filter(f => {
+    const name = (f.name || '').toLowerCase();
+    return (f.type && f.type.startsWith('image/')) || /\.(png|jpe?g|webp|gif|bmp)$/i.test(name);
+  });
+  if (autoSort) imageFiles.sort(compareByFilename);
   if (imageFiles.length === 0) return;
 
   let added = 0;
   for (const file of imageFiles) {
     if (currentMpImages.length >= 20) {
-      addConsoleLog('warn', '⚠️ 微信公众号贴图最多支持 20 张图片，超出部分已忽略');
+      addConsoleLog('warn', '⚠️ 最多支持 20 张贴图（知乎上限 18 张），超出部分已忽略');
       break;
     }
     const dataUrl = await readFileAsDataURL(file);
     currentMpImages.push({
-      name: file.name || `mp_image_${currentMpImages.length + 1}.png`,
+      name: file.name || `image_${currentMpImages.length + 1}.png`,
       type: file.type || 'image/png',
       size: file.size,
       dataUrl
@@ -519,11 +653,11 @@ async function addMpImageFiles(files) {
     added++;
   }
   if (added > 0) {
-    currentMpImages.sort(compareByFilename);
+    if (autoSort) currentMpImages.sort(compareByFilename);
     renderMpImagesGallery();
     const orderPreview = currentMpImages.map(x => x.name).slice(0, 6).join(' → ');
     const more = currentMpImages.length > 6 ? ` 等 ${currentMpImages.length} 张` : '';
-    addConsoleLog('info', `💚 已添加 ${added} 张公众号贴图并按文件名自动排序: ${orderPreview}${more}`);
+    addConsoleLog('info', `🖼️ 已添加 ${added} 张贴图并按文件名自动排序: ${orderPreview}${more}`);
   }
 }
 
@@ -580,98 +714,77 @@ if (mpImagesDropzone && mpImagesFileInput) {
     currentMpImages = [];
     mpImagesFileInput.value = '';
     renderMpImagesGallery();
-    addConsoleLog('info', '已清空微信公众号贴图列表');
-  });
-
-  btnCopyCoversToMp?.addEventListener('click', (e) => {
-    e.stopPropagation();
-    const candidates = [currentCoverVertical, currentCoverHorizontal].filter(Boolean);
-    if (candidates.length === 0) {
-      addConsoleLog('warn', '⚠️ 上方尚未上传竖版或横版封面');
-      return;
-    }
-    let added = 0;
-    for (const c of candidates) {
-      if (currentMpImages.length >= 20) break;
-      const dup = currentMpImages.some(x => x.dataUrl === c.dataUrl);
-      if (!dup) {
-        currentMpImages.push({ ...c });
-        added++;
-      }
-    }
-    renderMpImagesGallery();
-    if (added > 0) {
-      addConsoleLog('success', `📎 已将 ${added} 张现有封面加入公众号贴图列表（当前共 ${currentMpImages.length} 张）`);
-    } else {
-      addConsoleLog('info', '现有封面已在公众号贴图列表中');
-    }
+    addConsoleLog('info', '已清空贴图图片列表');
   });
 }
 
-// ── Global Drag & Drop Helper ─────────────────────────────────────────────────
-function setupDragDrop(el, onDropFiles) {
-  el.addEventListener('dragover', (e) => {
-    e.preventDefault();
-    el.classList.add('dragover');
-  });
-  el.addEventListener('dragleave', () => el.classList.remove('dragover'));
-  el.addEventListener('drop', async (e) => {
-    e.preventDefault();
-    el.classList.remove('dragover');
-    if (e.dataTransfer && e.dataTransfer.files.length > 0) {
-      await onDropFiles(e.dataTransfer.files);
-    }
-  });
-}
-
-// ── Smart Clipboard Paste (Cmd + V Anywhere) ──────────────────────────────────
+// ── Mode-Aware Smart Clipboard Paste (Cmd + V Anywhere) ───────────────────────
 window.addEventListener('paste', async (e) => {
-  // If user is focused on an input/textarea, let native paste handle text
   if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA') && (!e.clipboardData.files || e.clipboardData.files.length === 0)) {
     return;
   }
 
   if (e.clipboardData && e.clipboardData.files.length > 0) {
-    const file = e.clipboardData.files[0];
-    if (file.type.startsWith('image/')) {
-      const dataUrl = await readFileAsDataURL(file);
-      const dims = await getImageDimensions(dataUrl);
-      const isPortrait = dims.height >= dims.width;
+    const imageFiles = Array.from(e.clipboardData.files).filter(f => f.type.startsWith('image/'));
+    if (imageFiles.length === 0) return;
 
-      if (isPortrait) {
-        await setVerticalCover(file);
-        addConsoleLog('success', `🖼️ 截屏自动识别为竖版 (${dims.width}×${dims.height})，已填入【竖版封面】！`);
-      } else {
-        await setHorizontalCover(file);
-        addConsoleLog('success', `🖼️ 截屏自动识别为横版 (${dims.width}×${dims.height})，已填入【横版封面】！`);
-      }
+    if (activeMode === 'image') {
+      const renamed = imageFiles.map((f, i) => {
+        const isGeneric = !f.name || /^image\.(png|jpe?g|webp)$/i.test(f.name);
+        if (!isGeneric) return f;
+        const seq = String(currentMpImages.length + i + 1).padStart(2, '0');
+        return new File([f], `paste_${seq}.png`, { type: f.type || 'image/png' });
+      });
+      await addMpImageFiles(renamed, { autoSort: false });
+      return;
+    }
+
+    // Video tab: auto portrait/landscape cover detection
+    const file = imageFiles[0];
+    const dataUrl = await readFileAsDataURL(file);
+    const dims = await getImageDimensions(dataUrl);
+    if (dims.height >= dims.width) {
+      await setVerticalCover(file);
+      addConsoleLog('success', `🖼️ 截屏自动识别为竖版 (${dims.width}×${dims.height})，已填入【竖版封面】！`);
+    } else {
+      await setHorizontalCover(file);
+      addConsoleLog('success', `🖼️ 截屏自动识别为横版 (${dims.width}×${dims.height})，已填入【横版封面】！`);
     }
   }
 });
 
-// ── Smart Window Drag & Drop (Any File Anywhere) ──────────────────────────────
+// ── Mode-Aware Global Window Drag & Drop ──────────────────────────────────────
 window.addEventListener('dragover', (e) => e.preventDefault());
 window.addEventListener('drop', async (e) => {
-  // If dropped directly inside a specific dropzone, that dropzone handles it
-  if (e.target.closest('.big-dropzone')) return;
+  if (e.target.closest('.big-dropzone') || e.target.closest('.compact-md-dropbar')) return;
 
   e.preventDefault();
-  if (e.dataTransfer && e.dataTransfer.files.length > 0) {
-    for (const file of e.dataTransfer.files) {
-      const name = (file.name || '').toLowerCase();
-      if (name.endsWith('.md') || name.endsWith('.markdown') || name.endsWith('.txt')) {
-        await setMarkdownFile(file);
-      } else if (file.type.startsWith('video/') || name.endsWith('.mp4') || name.endsWith('.mov') || name.endsWith('.mkv')) {
-        await setVideoFile(file);
-      } else if (file.type.startsWith('image/') || name.endsWith('.png') || name.endsWith('.jpg') || name.endsWith('.jpeg') || name.endsWith('.webp')) {
-        const dataUrl = await readFileAsDataURL(file);
-        const dims = await getImageDimensions(dataUrl);
-        if (dims.height >= dims.width) {
-          await setVerticalCover(file);
-        } else {
-          await setHorizontalCover(file);
-        }
-      }
+  if (!e.dataTransfer || e.dataTransfer.files.length === 0) return;
+
+  const files = Array.from(e.dataTransfer.files);
+  const mdFiles = files.filter(f => /\.(md|markdown|txt)$/i.test(f.name || ''));
+  const imgFiles = files.filter(f => (f.type && f.type.startsWith('image/')) || /\.(png|jpe?g|webp|gif|bmp)$/i.test(f.name || ''));
+  const vidFiles = files.filter(f => (f.type && f.type.startsWith('video/')) || /\.(mp4|mov|mkv)$/i.test(f.name || ''));
+
+  if (activeMode === 'image') {
+    if (mdFiles.length > 0) await setImageMarkdownFile(mdFiles[0]);
+    if (imgFiles.length > 0) await addMpImageFiles(imgFiles);
+    if (vidFiles.length > 0) {
+      addConsoleLog('warn', 'ℹ️ 当前在「图文贴图」标签页，拖入视频请先切换到「🎬 视频投稿」标签页');
+    }
+    return;
+  }
+
+  // Video tab
+  if (mdFiles.length > 0) await setVideoMarkdownFile(mdFiles[0]);
+  if (vidFiles.length > 0) await setVideoFile(vidFiles[0]);
+  for (const file of imgFiles) {
+    const dataUrl = await readFileAsDataURL(file);
+    const dims = await getImageDimensions(dataUrl);
+    if (dims.height >= dims.width) {
+      await setVerticalCover(file);
+    } else {
+      await setHorizontalCover(file);
     }
   }
 });
@@ -691,7 +804,7 @@ async function refreshPlatformStatus() {
         if (plat.tab) {
           dot.className = 'status-indicator online';
           if (key === 'wechat_mp' && plat.tab.isBackendOnly) {
-            label.textContent = `已登录后台 (将自动开贴图页)`;
+            label.textContent = '已登录后台 (将自动开贴图页)';
           } else if (key === 'wechat_mp' && plat.tab.isPublish) {
             label.textContent = `已打开贴图页 (#${plat.tab.id})`;
           } else {
@@ -710,10 +823,9 @@ async function refreshPlatformStatus() {
   }
 }
 
-// Open individual platform tab button
 document.querySelectorAll('.btn-open-tab').forEach(btn => {
   btn.addEventListener('click', async (e) => {
-    const platId = e.target.getAttribute('data-plat');
+    const platId = e.currentTarget.getAttribute('data-plat');
     if (platId) {
       addConsoleLog('info', `🌐 正在打开/激活 ${platId} 后台...`);
       await chrome.runtime.sendMessage({ action: 'OPEN_TAB', platformId: platId });
@@ -722,47 +834,34 @@ document.querySelectorAll('.btn-open-tab').forEach(btn => {
   });
 });
 
-// Single platform sync button
 document.querySelectorAll('.btn-single-sync').forEach(btn => {
   btn.addEventListener('click', (e) => {
-    const platId = e.target.getAttribute('data-plat');
-    if (platId) {
-      runSubmit([platId]);
-    }
+    const platId = e.currentTarget.getAttribute('data-plat');
+    if (platId) runSubmit([platId]);
   });
 });
 
-// Single platform horizontal cover sync
 document.querySelectorAll('.btn-cover-horizontal').forEach(btn => {
   btn.addEventListener('click', (e) => {
-    const platId = e.target.getAttribute('data-plat');
-    if (platId) {
-      runSubmit([platId], { coverOnly: true, forceOrientation: 'horizontal' });
-    }
+    const platId = e.currentTarget.getAttribute('data-plat');
+    if (platId) runSubmit([platId], { coverOnly: true, forceOrientation: 'horizontal' });
   });
 });
 
-// Single platform vertical cover sync
 document.querySelectorAll('.btn-cover-vertical').forEach(btn => {
   btn.addEventListener('click', (e) => {
-    const platId = e.target.getAttribute('data-plat');
-    if (platId) {
-      runSubmit([platId], { coverOnly: true, forceOrientation: 'vertical' });
-    }
+    const platId = e.currentTarget.getAttribute('data-plat');
+    if (platId) runSubmit([platId], { coverOnly: true, forceOrientation: 'vertical' });
   });
 });
 
-// Single platform cover-only sync button (legacy / fallback)
 document.querySelectorAll('.btn-cover-only').forEach(btn => {
   btn.addEventListener('click', (e) => {
-    const platId = e.target.getAttribute('data-plat');
-    if (platId) {
-      runSubmit([platId], { coverOnly: true });
-    }
+    const platId = e.currentTarget.getAttribute('data-plat');
+    if (platId) runSubmit([platId], { coverOnly: true });
   });
 });
 
-// Reload extension
 const btnReloadExt = document.getElementById('btnReloadExt');
 if (btnReloadExt) {
   btnReloadExt.addEventListener('click', async () => {
@@ -803,47 +902,57 @@ btnClearLogs.addEventListener('click', () => {
   `;
 });
 
-// ── Submit & Execute Flow ─────────────────────────────────────────────────────
+// ── Submit & Execute Flow (Mode-Scoped) ───────────────────────────────────────
 async function runSubmit(targetPlatforms = null, options = {}) {
-  // Always fetch latest opened tabs immediately
   await refreshPlatformStatus();
 
   const isCoverOnly = !!options.coverOnly;
-  const title = fieldTitleEl.value.trim();
-  const description = fieldDescEl.value.trim();
-  const tags = parseTagsString(fieldTagsEl.value);
+
+  // Determine whether this submit targets image platforms or video platforms
+  const runMode = targetPlatforms
+    ? (IMAGE_PLATFORMS.includes(targetPlatforms[0]) ? 'image' : 'video')
+    : activeMode;
+
+  const title = (runMode === 'image' ? imgFieldTitleEl.value : fieldTitleEl.value).trim();
+  const description = (runMode === 'image' ? imgFieldDescEl.value : fieldDescEl.value).trim();
+  const tags = parseTagsString(runMode === 'image' ? imgFieldTagsEl.value : fieldTagsEl.value);
 
   if (!isCoverOnly && !title && !description) {
-    alert('请先输入或粘贴视频标题/描述！');
+    alert(runMode === 'image' ? '请先输入贴图标题或正文内容！' : '请先输入或粘贴视频标题/描述！');
     return;
   }
 
-  if (isCoverOnly && !currentCoverVertical && !currentCoverHorizontal && currentMpImages.length === 0) {
-    alert('请先在左侧上传或通过 Cmd+V 粘贴封面/贴图图片！');
-    return;
+  if (isCoverOnly) {
+    if (runMode === 'image' && currentMpImages.length === 0) {
+      alert('请先在左侧「贴图图片」区域上传图片！');
+      return;
+    }
+    if (runMode === 'video' && !currentCoverVertical && !currentCoverHorizontal) {
+      alert('请先在左侧上传或通过 Cmd+V 粘贴封面图片！');
+      return;
+    }
   }
 
-  btnSubmitAll.disabled = true;
-  btnSubmitAll.querySelector('.hero-btn-title').textContent = isCoverOnly ? '正在补传图片/封面中...' : '正在同步填入中...';
-  logSummaryBadge.textContent = '执行中';
-  logSummaryBadge.className = 'badge badge-running';
-
-  const platforms = targetPlatforms || ['xiaohongshu', 'douyin', 'wechat_channels', 'bilibili', 'wechat_mp', 'zhihu'].filter(key => {
+  const candidateList = runMode === 'image' ? IMAGE_PLATFORMS : VIDEO_PLATFORMS;
+  const platforms = targetPlatforms || candidateList.filter(key => {
     const chk = document.getElementById(`chk_${key}`);
     return chk && chk.checked;
   });
 
   if (platforms.length === 0) {
     addConsoleLog('warn', '未选中任何平台进行填入。');
-    btnSubmitAll.disabled = false;
-    btnSubmitAll.querySelector('.hero-btn-title').textContent = '一键同步填入所选平台';
     logSummaryBadge.textContent = '未选平台';
     return;
   }
 
+  btnSubmitAll.disabled = true;
+  heroBtnTitle.textContent = isCoverOnly ? '正在补传图片/封面中...' : '正在同步填入中...';
+  logSummaryBadge.textContent = '执行中';
+  logSummaryBadge.className = 'badge badge-running';
+
   addConsoleLog('info', isCoverOnly
-    ? `🖼️ 开始向 ${platforms.length} 个目标平台补传封面...`
-    : `🚀 开始向 ${platforms.length} 个目标平台同步内容...`);
+    ? `🖼️ 开始向 ${platforms.length} 个目标平台补传图片/封面...`
+    : `${runMode === 'image' ? '🖼️' : '🚀'} 开始向 ${platforms.length} 个${runMode === 'image' ? '贴图' : '视频'}平台同步内容...`);
 
   let successCount = 0;
   const autoOpen = chkAutoOpenTab.checked;
@@ -853,11 +962,9 @@ async function runSubmit(targetPlatforms = null, options = {}) {
     const platName = platInfo.name || platId;
     let tabId = platInfo.tab?.id;
 
-    if (isCoverOnly) {
-      addConsoleLog('info', `🖼️ 正在向 [${platName}] 补传封面...`);
-    } else {
-      addConsoleLog('info', `👉 正在处理 [${platName}]...`);
-    }
+    addConsoleLog('info', isCoverOnly
+      ? `🖼️ 正在向 [${platName}] 补传图片...`
+      : `👉 正在处理 [${platName}]...`);
 
     if (!tabId) {
       if (autoOpen) {
@@ -876,58 +983,68 @@ async function runSubmit(targetPlatforms = null, options = {}) {
       }
     }
 
-    // Determine cover and orientation for this specific platform
-    const coverChoiceEl = document.getElementById(`coverType_${platId}`);
-    const coverChoice = coverChoiceEl ? coverChoiceEl.value : 'auto';
-
-    let preferredOrientation = options.forceOrientation || coverChoice || 'auto';
-    let coverForPlat = null;
-
-    if (preferredOrientation === 'horizontal') {
-      coverForPlat = currentCoverHorizontal || currentCoverVertical;
-    } else if (preferredOrientation === 'vertical') {
-      coverForPlat = currentCoverVertical || currentCoverHorizontal;
+    let payload;
+    if (IMAGE_PLATFORMS.includes(platId)) {
+      payload = {
+        title,
+        description,
+        tags,
+        coverOnly: isCoverOnly,
+        preferredOrientation: 'auto',
+        mpImages: currentMpImages.map(img => ({
+          name: img.name,
+          type: img.type,
+          dataUrl: img.dataUrl
+        }))
+      };
     } else {
-      if (platId === 'bilibili') {
-        coverForPlat = currentCoverHorizontal || currentCoverVertical;
-        preferredOrientation = 'horizontal';
-      } else {
-        coverForPlat = currentCoverHorizontal || currentCoverVertical;
-      }
-    }
+      const coverChoiceEl = document.getElementById(`coverType_${platId}`);
+      const coverChoice = coverChoiceEl ? coverChoiceEl.value : 'auto';
 
-    const payload = {
-      title,
-      description,
-      tags,
-      coverOnly: isCoverOnly,
-      preferredOrientation,
-      videoFile: (currentVideoFile && !isCoverOnly) ? {
-        name: currentVideoFile.name,
-        type: currentVideoFile.type,
-        dataUrl: currentVideoFile.dataUrl
-      } : null,
-      coverFile: coverForPlat ? {
-        name: coverForPlat.name,
-        type: coverForPlat.type,
-        dataUrl: coverForPlat.dataUrl
-      } : null,
-      coverVertical: currentCoverVertical ? {
-        name: currentCoverVertical.name,
-        type: currentCoverVertical.type,
-        dataUrl: currentCoverVertical.dataUrl
-      } : null,
-      coverHorizontal: currentCoverHorizontal ? {
-        name: currentCoverHorizontal.name,
-        type: currentCoverHorizontal.type,
-        dataUrl: currentCoverHorizontal.dataUrl
-      } : null,
-      mpImages: (platId === 'wechat_mp' || platId === 'zhihu') ? currentMpImages.map(img => ({
-        name: img.name,
-        type: img.type,
-        dataUrl: img.dataUrl
-      })) : []
-    };
+      let preferredOrientation = options.forceOrientation || coverChoice || 'auto';
+      let coverForPlat = null;
+
+      if (preferredOrientation === 'horizontal') {
+        coverForPlat = currentCoverHorizontal || currentCoverVertical;
+      } else if (preferredOrientation === 'vertical') {
+        coverForPlat = currentCoverVertical || currentCoverHorizontal;
+      } else {
+        if (platId === 'bilibili') {
+          coverForPlat = currentCoverHorizontal || currentCoverVertical;
+          preferredOrientation = 'horizontal';
+        } else {
+          coverForPlat = currentCoverHorizontal || currentCoverVertical;
+        }
+      }
+
+      payload = {
+        title,
+        description,
+        tags,
+        coverOnly: isCoverOnly,
+        preferredOrientation,
+        videoFile: (currentVideoFile && !isCoverOnly) ? {
+          name: currentVideoFile.name,
+          type: currentVideoFile.type,
+          dataUrl: currentVideoFile.dataUrl
+        } : null,
+        coverFile: coverForPlat ? {
+          name: coverForPlat.name,
+          type: coverForPlat.type,
+          dataUrl: coverForPlat.dataUrl
+        } : null,
+        coverVertical: currentCoverVertical ? {
+          name: currentCoverVertical.name,
+          type: currentCoverVertical.type,
+          dataUrl: currentCoverVertical.dataUrl
+        } : null,
+        coverHorizontal: currentCoverHorizontal ? {
+          name: currentCoverHorizontal.name,
+          type: currentCoverHorizontal.type,
+          dataUrl: currentCoverHorizontal.dataUrl
+        } : null
+      };
+    }
 
     try {
       const fillRes = await chrome.runtime.sendMessage({
@@ -952,7 +1069,7 @@ async function runSubmit(targetPlatforms = null, options = {}) {
   }
 
   btnSubmitAll.disabled = false;
-  btnSubmitAll.querySelector('.hero-btn-title').textContent = '一键同步填入所选平台';
+  updateHeroButtonIdle();
   logSummaryBadge.textContent = `成功 ${successCount}/${platforms.length}`;
   logSummaryBadge.className = 'badge badge-success';
 
@@ -962,7 +1079,7 @@ async function runSubmit(targetPlatforms = null, options = {}) {
 
 btnSubmitAll.addEventListener('click', () => runSubmit());
 
-// ── Demo Template ────────────────────────────────────────────────────────────
+// ── Demo Templates & Scoped Clear ─────────────────────────────────────────────
 const DEMO_MARKDOWN = `标题
 
 AI 从两篇PDF开始完成一篇实证研究
@@ -977,31 +1094,56 @@ AI 从两篇PDF开始完成一篇实证研究
 AI科研, 实证研究, 种子文献, 文献检索, 文献管理, 论文写作, 研飞, ivySCI, MCP, 科研工作流`;
 
 btnLoadDemo.addEventListener('click', () => {
-  rawMarkdownEl.value = DEMO_MARKDOWN;
-  handleMarkdownInput();
-  addConsoleLog('info', '已成功载入示例文案');
+  if (activeMode === 'image') {
+    imgRawMarkdownEl.value = DEMO_MARKDOWN;
+    handleImageMarkdownInput();
+    addConsoleLog('info', '已向「图文贴图」工作台载入示例文案');
+  } else {
+    rawMarkdownEl.value = DEMO_MARKDOWN;
+    handleVideoMarkdownInput();
+    addConsoleLog('info', '已向「视频投稿」工作台载入示例文案');
+  }
 });
 
 btnClearAll.addEventListener('click', () => {
-  if (confirm('确定要清空已填写的内容和素材吗？')) {
+  const modeLabel = activeMode === 'image' ? '图文贴图' : '视频投稿';
+  if (!confirm(`确定要清空当前「${modeLabel}」标签页已填写的内容和素材吗？`)) return;
+
+  if (activeMode === 'image') {
+    imgRawMarkdownEl.value = '';
+    imgFieldTitleEl.value = '';
+    imgFieldDescEl.value = '';
+    imgFieldTagsEl.value = '';
+    updateImageFieldCounters();
+
+    imgMdLoadedBadge?.classList.add('hidden');
+    if (imgMdFileName) {
+      imgMdFileName.textContent = '';
+      imgMdFileName.classList.add('hidden');
+    }
+
+    currentMpImages = [];
+    if (mpImagesFileInput) mpImagesFileInput.value = '';
+    renderMpImagesGallery();
+
+    chrome.storage.local.remove(['draft_image']);
+    addConsoleLog('info', '「图文贴图」工作台已清空重置');
+  } else {
     rawMarkdownEl.value = '';
     fieldTitleEl.value = '';
     fieldDescEl.value = '';
     fieldTagsEl.value = '';
-    updateFieldCounters();
+    updateVideoFieldCounters();
 
-    // Reset markdown file
     mdFileInput.value = '';
     mdLoaded.classList.add('hidden');
     mdDropIdle.classList.remove('hidden');
 
-    // Reset video
     currentVideoFile = null;
     videoFileInput.value = '';
     videoLoaded.classList.add('hidden');
     videoDropIdle.classList.remove('hidden');
 
-    // Reset covers
     currentCoverVertical = null;
     coverVerticalFileInput.value = '';
     coverVerticalLoaded.classList.add('hidden');
@@ -1012,50 +1154,80 @@ btnClearAll.addEventListener('click', () => {
     coverHorizontalLoaded.classList.add('hidden');
     coverHorizontalDropIdle.classList.remove('hidden');
 
-    // Reset WeChat MP multi-images
-    currentMpImages = [];
-    if (mpImagesFileInput) mpImagesFileInput.value = '';
-    renderMpImagesGallery();
-
-    chrome.storage.local.remove(['draft']);
-    addConsoleLog('info', '工作台已清空重置');
+    chrome.storage.local.remove(['draft_video', 'draft']);
+    addConsoleLog('info', '「视频投稿」工作台已清空重置');
   }
 });
 
-// ── Draft Persistence ────────────────────────────────────────────────────────
-async function saveDraft() {
-  const draft = {
-    rawMarkdown: rawMarkdownEl.value,
-    title: fieldTitleEl.value,
-    description: fieldDescEl.value,
-    tags: fieldTagsEl.value
-  };
-  await chrome.storage.local.set({ draft });
+// ── Independent Draft Persistence per Tab ─────────────────────────────────────
+async function saveDraftVideo() {
+  await chrome.storage.local.set({
+    draft_video: {
+      rawMarkdown: rawMarkdownEl.value,
+      title: fieldTitleEl.value,
+      description: fieldDescEl.value,
+      tags: fieldTagsEl.value
+    }
+  });
 }
 
-async function loadDraft() {
-  const { draft } = await chrome.storage.local.get('draft');
-  if (draft && (draft.rawMarkdown || draft.title || draft.description)) {
-    rawMarkdownEl.value = draft.rawMarkdown || '';
-    fieldTitleEl.value = draft.title || '';
-    fieldDescEl.value = draft.description || '';
-    fieldTagsEl.value = draft.tags || '';
-    updateFieldCounters();
+async function saveDraftImage() {
+  await chrome.storage.local.set({
+    draft_image: {
+      rawMarkdown: imgRawMarkdownEl.value,
+      title: imgFieldTitleEl.value,
+      description: imgFieldDescEl.value,
+      tags: imgFieldTagsEl.value
+    }
+  });
+}
+
+async function loadDrafts() {
+  const stored = await chrome.storage.local.get(['activeMode', 'draft_video', 'draft_image', 'draft']);
+
+  const videoDraft = stored.draft_video || stored.draft;
+  if (videoDraft && (videoDraft.rawMarkdown || videoDraft.title || videoDraft.description)) {
+    rawMarkdownEl.value = videoDraft.rawMarkdown || '';
+    fieldTitleEl.value = videoDraft.title || '';
+    fieldDescEl.value = videoDraft.description || '';
+    fieldTagsEl.value = videoDraft.tags || '';
+    updateVideoFieldCounters();
   } else {
     rawMarkdownEl.value = DEMO_MARKDOWN;
-    handleMarkdownInput();
+    handleVideoMarkdownInput();
+  }
+
+  const imageDraft = stored.draft_image;
+  if (imageDraft && (imageDraft.rawMarkdown || imageDraft.title || imageDraft.description || imageDraft.tags)) {
+    imgRawMarkdownEl.value = imageDraft.rawMarkdown || '';
+    imgFieldTitleEl.value = imageDraft.title || '';
+    imgFieldDescEl.value = imageDraft.description || '';
+    imgFieldTagsEl.value = imageDraft.tags || '';
+  }
+  updateImageFieldCounters();
+
+  if (stored.activeMode === 'image' || stored.activeMode === 'video') {
+    setActiveMode(stored.activeMode, { persist: false });
+  } else {
+    setActiveMode('video', { persist: false });
   }
 }
 
 // Event Listeners
-rawMarkdownEl.addEventListener('input', handleMarkdownInput);
-fieldTitleEl.addEventListener('input', updateFieldCounters);
-fieldDescEl.addEventListener('input', updateFieldCounters);
-fieldTagsEl.addEventListener('input', updateFieldCounters);
+rawMarkdownEl.addEventListener('input', handleVideoMarkdownInput);
+fieldTitleEl.addEventListener('input', updateVideoFieldCounters);
+fieldDescEl.addEventListener('input', updateVideoFieldCounters);
+fieldTagsEl.addEventListener('input', updateVideoFieldCounters);
+
+imgRawMarkdownEl.addEventListener('input', handleImageMarkdownInput);
+imgFieldTitleEl.addEventListener('input', updateImageFieldCounters);
+imgFieldDescEl.addEventListener('input', updateImageFieldCounters);
+imgFieldTagsEl.addEventListener('input', updateImageFieldCounters);
+
 btnRefreshStatus.addEventListener('click', refreshPlatformStatus);
 
 // Init
 (async () => {
-  await loadDraft();
+  await loadDrafts();
   await refreshPlatformStatus();
 })();

@@ -284,44 +284,32 @@ window.__vsubmitter_adapters.wechat_mp = {
         }
 
         if (batch.length > 0) {
-          // 逐张按顺序注入，确保微信后台严格按照 1 → 2 → 3 → 4 → 5 顺序排列（避免并发多选乱序）
-          let injectedCount = 0;
-          for (let idx = 0; idx < batch.length; idx++) {
-            const img = batch[idx];
-            const expectedCount = existingCount + idx + 1;
+          // 微信后台 WebUploader 的同一个 input[type="file"] 只响应一次 change；
+          // 必须通过单次 DataTransfer 批量传入已排好序的 batch（1→2→3→4→5），
+          // 微信会按 FileList 顺序一次性分配全部槽位并并发上传。
+          const fileInput = await H.waitForElement(() => this.findImageFileInput(), 5000, 150);
+          let injected = false;
 
-            const fileInput = await H.waitForElement(() => this.findImageFileInput(), 5000, 150);
-            let ok = false;
-            if (fileInput) {
-              ok = await H.injectFile(fileInput, img);
-            }
-            if (!ok) {
-              const dropTarget = document.querySelector('.image-selector__add, .image-selector');
-              if (dropTarget) {
-                ok = await this.simulateDropImages(dropTarget, [img]);
-              }
-            }
-
-            if (ok) {
-              injectedCount++;
-              // 等待当前图片槽位在底部列表出现后再注入下一张，严格保证顺序
-              await H.waitForElement(() => {
-                return this.getUploadedImageCount() >= expectedCount ? true : null;
-              }, 4000, 120);
-              await H.sleep(120);
+          if (fileInput) {
+            injected = await H.injectFiles(fileInput, batch);
+          }
+          if (!injected) {
+            const dropTarget = document.querySelector('.image-selector__add, .image-selector');
+            if (dropTarget) {
+              injected = await this.simulateDropImages(dropTarget, batch);
             }
           }
 
-          if (injectedCount > 0) {
+          if (injected) {
             const namesPreview = batch.length <= 5
               ? batch.map(f => f.name).join(' → ')
               : `${batch[0].name} → ... → ${batch[batch.length - 1].name}（共 ${batch.length} 张）`;
-            logs.push(`🖼️ 已按顺序注入 ${injectedCount} 张贴图上传: ${namesPreview}`);
+            logs.push(`🖼️ 已按顺序批量注入 ${batch.length} 张贴图上传: ${namesPreview}`);
 
-            // 等待全部图片完成上传至微信图床（最多等待 18 秒）
-            const targetTotal = existingCount + injectedCount;
+            // 等待全部图片槽位渲染并完成上传至微信图床（最多等待 25 秒）
+            const targetTotal = existingCount + batch.length;
             const startWait = Date.now();
-            while (Date.now() - startWait < 18000) {
+            while (Date.now() - startWait < 25000) {
               await H.sleep(400);
               const curItems = this.getUploadedImageCount();
               const loadingSpinners = document.querySelectorAll('.image-selector .image-selector__bottom-list-item .weui-desktop-loading').length;
@@ -331,8 +319,10 @@ window.__vsubmitter_adapters.wechat_mp = {
             }
 
             const finalCount = this.getUploadedImageCount();
-            if (finalCount > existingCount) {
-              logs.push(`✅ 公众号贴图已按序就绪，当前共 ${finalCount} 张图片`);
+            if (finalCount >= targetTotal) {
+              logs.push(`✅ 公众号贴图已全部就绪，当前共 ${finalCount} 张图片`);
+            } else if (finalCount > existingCount) {
+              warnings.push(`⚠️ 预期上传 ${batch.length} 张，当前页面已就绪 ${finalCount - existingCount} 张（总计 ${finalCount} 张），请确认其余图片是否仍在上传中`);
             } else {
               warnings.push('ℹ️ 图片已提交给页面上传组件，请稍候查看页面缩略图是否上传完成');
             }

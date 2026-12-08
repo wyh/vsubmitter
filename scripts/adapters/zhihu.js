@@ -349,9 +349,10 @@ window.__vsubmitter_adapters.zhihu = {
                 : `${batch[0].name} → ... → ${batch[batch.length - 1].name}（共 ${batch.length} 张）`;
               logs.push(`🖼️ 已按序向知乎弹窗注入 ${injectedCount} 张图片: ${namesPreview}`);
 
-              // 等待全部图片从 blob: 预览上传完成至知乎 CDN（最多 25 秒）
+              // 等待全部图片从 blob: 预览上传完成至知乎 CDN 且「插入图片」按钮可用（最多 25 秒）
               const expectedUploaded = initialModalTags + injectedCount;
               const startWait = Date.now();
+              let insertBtn = null;
               while (Date.now() - startWait < 25000) {
                 await H.sleep(400);
                 const curModal = this.findUploadImageModal();
@@ -360,16 +361,26 @@ window.__vsubmitter_adapters.zhihu = {
                 const blobImgs = curModal.querySelectorAll('img[src^="blob:"]').length;
                 const uploadedMatch = modalText.match(/已上传\s*(\d+)\s*张图片/);
                 const uploadedNum = uploadedMatch ? parseInt(uploadedMatch[1], 10) : 0;
-                if (blobImgs === 0 && uploadedNum >= expectedUploaded) {
+                const btn = Array.from(curModal.querySelectorAll('button')).find(b => {
+                  const t = (b.innerText || '').trim();
+                  return this.isVisible(b) && (t === '插入图片' || t.startsWith('插入图片')) && !b.disabled;
+                });
+                if (blobImgs === 0 && uploadedNum >= expectedUploaded && btn) {
+                  insertBtn = btn;
                   break;
                 }
               }
 
               // 点击「插入图片」按钮完成插入
-              const curModal = this.findUploadImageModal();
-              const insertBtn = curModal
-                ? Array.from(curModal.querySelectorAll('button')).find(b => this.isVisible(b) && (b.innerText || '').trim() === '插入图片' && !b.disabled)
-                : null;
+              if (!insertBtn) {
+                const curModal = this.findUploadImageModal();
+                insertBtn = curModal
+                  ? Array.from(curModal.querySelectorAll('button')).find(b => {
+                      const t = (b.innerText || '').trim();
+                      return this.isVisible(b) && (t === '插入图片' || t.startsWith('插入图片')) && !b.disabled;
+                    })
+                  : null;
+              }
 
               if (insertBtn) {
                 insertBtn.click();
